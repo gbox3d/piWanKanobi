@@ -14,6 +14,7 @@ module.exports = {
     kill_timeout: 40000,
     env: {
       PYTHONUNBUFFERED: "1",
+      OPENBLAS_NUM_THREADS: "1",
       PIWANKANOBI_PORT: "3010",
     },
   }],

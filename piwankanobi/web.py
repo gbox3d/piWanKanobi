@@ -368,7 +368,7 @@ _HELP = """<!doctype html><html lang="ko"><meta charset="utf-8">
 pre{background:#f3f5f6;padding:18px;overflow:auto}code{font-size:14px}</style>
 <a href="../">← 이미지 채팅</a><h1>PiWanKanobi JSON-RPC 2.0</h1>
 <p>동일 서비스의 <code>POST /rpc</code>에 JSON을 보냅니다. WorkGate 경로로 접근할 때는
-서비스 경로 뒤에 <code>rpc</code>를 붙이세요. 인증 토큰 없이 사용하는 공개 데모 API입니다.</p>
+서비스 경로 뒤에 <code>rpc</code>를 붙이세요. OneKiwi 보드의 <code>/gate/piwankanobi/</code> 경로는 WorkGate 로그인이 필요합니다. 아래 예제는 보드 내부에서 실행합니다.</p>
 <h2>vlm.chat</h2><pre>{
   "jsonrpc": "2.0", "id": 1, "method": "vlm.chat",
   "params": {
@@ -387,7 +387,7 @@ pre{background:#f3f5f6;padding:18px;overflow:auto}code{font-size:14px}</style>
 }}</pre>
 <h2>Python 예제</h2><pre>import base64, json, urllib.request
 
-base_url = "http://192.168.0.213/piwankanobi/"  # 데모의 주소, 마지막 / 포함
+base_url = "http://127.0.0.1:3010/"  # 데모의 주소, 마지막 / 포함
 with open("image.png", "rb") as image:
     image_uri = "data:image/png;base64," + base64.b64encode(image.read()).decode()
 payload = {"jsonrpc": "2.0", "id": 1, "method": "vlm.chat", "params": {

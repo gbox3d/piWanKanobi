@@ -1,0 +1,19 @@
+@baseUrl = http://127.0.0.1:3010
+
+### 로컬 서비스 상태
+GET {{baseUrl}}/api/health
+Accept: application/json
+
+### 버전
+GET {{baseUrl}}/api/version
+Accept: application/json
+
+### RPC 사용법
+GET {{baseUrl}}/api/help
+Accept: text/html
+
+### 모델과 요청 제한 확인
+POST {{baseUrl}}/rpc
+Content-Type: application/json
+
+{"jsonrpc":"2.0","id":1,"method":"system.info"}

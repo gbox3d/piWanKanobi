@@ -1,5 +1,24 @@
 # piWanKanobi
 
+## OneKiwi RZ/V2H · dev_onekiwi
+
+이 브랜치는 Ubuntu 24.04의 Hailo-10H 한 장과 HailoRT 5.4.0을 사용한다. 아래 Raspberry Pi 설치 기록의 주소와 서비스 설정은 원래 장비 기준이다. OneKiwi에서는 WorkGate에 로그인하고 **piWanKanobi → 이미지 채팅**을 선택한다. 웹과 RPC의 경로는 `/gate/piwankanobi/`와 `/gate/piwankanobi/rpc`다. nginx가 WorkGate 인증을 확인하며 앱은 보드의 루프백에서만 수신한다.
+
+보드의 Python 3.12 전용 SDK 휠과 시스템 OpenCV 4.6을 사용한다. OpenCV가 NumPy 1.x용이므로 새 환경에서도 버전 범위를 유지한다. 기존 펌웨어와 드라이버는 그대로 둔다.
+
+```bash
+uv venv --python /usr/bin/python3 --system-site-packages .venv
+uv pip install --python .venv/bin/python /root/hailo/hailort-5.4.0-cp312-cp312-linux_aarch64.whl -e '.[web,onekiwi]'
+.venv/bin/python -m unittest discover -s tests
+./run.sh --doctor
+```
+
+모델 파일은 아래 **모델 파일** 절에 따라 준비하고 [설치 기록](docs/setup-hailort-5.4.0.md)의 SHA-256과 대조한다. PM2 실행 전 기존 Hailo 작업이 끝났는지 확인하고 NPU를 점유하는 서비스를 중지한다. 동시에 두 서비스를 부팅 목록에 넣지 않는다. 웹은 단일 워커로 실행하며, 보드의 nginx 서버 블록에 `deploy/nginx-piwankanobi.conf`를 포함한다.
+
+보드의 VS Code 원격 창에서 [점검 요청](deploy/onekiwi.http)을 연다. REST Client 확장(`humao.rest-client`)으로 **Send Request**를 위에서부터 실행한다. `@baseUrl`은 보드 내부 직결 주소다. 상태 조회가 HTTP 200과 `ready`를 반환하면 모델이 준비된 상태다. 503이면 초기화 진행 상황과 PM2 로그를 확인한다. 마지막 요청은 JSON 헤더로 서비스 정보를 조회하며 `result.model`을 확인한다. 이 파일에 인증 정보를 넣지 않는다.
+
+## Raspberry Pi 5에서의 설치와 사용 기록
+
 Raspberry Pi 5 + **Hailo-10H**에서 Qwen Vision Language Model을 직접 실행하는 챗봇입니다. 웹 채팅에서 이미지를 넣고 질문하거나, 다른 앱에서 JSON-RPC API로 같은 모델을 사용할 수 있습니다. CLI와 Python API도 제공합니다.
 
 **제작: gbox3d · 버전: 0.3.0 · 문서 갱신: 2026-10-26**
