@@ -57,6 +57,54 @@ class HTTPContractTests(unittest.TestCase):
             envelope["params"] = params
         return self.client.post("/rpc", json=envelope)
 
+    def test_board_temperature_uses_maximum_readable_cpu_sensor(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from piwankanobi.web import board_cpu_c
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.assertIsNone(board_cpu_c(root))
+            for index, (name, temp) in enumerate([("cpu-thermal0", "73500"),
+                    ("cpu-thermal1", "75000"), ("gpu-thermal", "83000"),
+                    ("cpu-thermal2", "offline")]):
+                slot = root / f"thermal_zone{index}"
+                slot.mkdir()
+                (slot / "type").write_text(name)
+                (slot / "temp").write_text(temp)
+            self.assertEqual(board_cpu_c(root), 75.0)
+            (root / "thermal_zone1" / "temp").unlink()
+            self.assertEqual(board_cpu_c(root), 73.5)
+
+    def test_temperature_in_health_and_chat_is_optional(self):
+        from unittest.mock import patch
+
+        for value in (76.0, None):
+            with patch("piwankanobi.web.board_cpu_c", return_value=value):
+                self.assertEqual(self.client.get("/api/health").json["board_cpu_c"], value)
+                answer = self.rpc(params=chat_params()).json["result"]
+                self.assertEqual(answer["board_cpu_c"], value)
+                self.assertIn("elapsed_seconds", answer)
+
+    def test_public_chat_accepts_one_image_request_with_id(self):
+        body = {"jsonrpc": "2.0", "method": "vlm.chat", "id": 1,
+                "params": chat_params(image=image_uri())}
+        response = self.client.post("/public/rpc", json=body)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["result"]["message"]["content"], "빨간 사과")
+        self.assertTrue(self.engine.requests[0].image)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+
+    def test_public_rpc_excludes_batches_notifications_and_other_methods(self):
+        body = {"jsonrpc": "2.0", "method": "vlm.chat", "params": chat_params()}
+        for request_body in (body, [dict(body, id=1)], dict(body, id=None),
+                             {"jsonrpc": "2.0", "method": "system.info", "id": 1}):
+            with self.subTest(request=request_body):
+                reply = self.client.post("/public/rpc", json=request_body)
+                self.assertEqual(reply.status_code, 400)
+                self.assertEqual(reply.json["error"]["code"], -32600)
+        self.assertEqual(self.engine.requests, [])
+
     def test_image_chat_and_followup_preserve_client_history(self):
         image = image_uri()
         first = self.rpc(params=chat_params(image=image), request_id="first")

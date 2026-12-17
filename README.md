@@ -17,6 +17,16 @@ uv pip install --python .venv/bin/python /root/hailo/hailort-5.4.0-cp312-cp312-l
 
 보드의 VS Code 원격 창에서 [점검 요청](deploy/onekiwi.http)을 연다. REST Client 확장(`humao.rest-client`)으로 **Send Request**를 위에서부터 실행한다. `@baseUrl`은 보드 내부 직결 주소다. 상태 조회가 HTTP 200과 `ready`를 반환하면 모델이 준비된 상태다. 503이면 초기화 진행 상황과 PM2 로그를 확인한다. 마지막 요청은 JSON 헤더로 서비스 정보를 조회하며 `result.model`을 확인한다. 이 파일에 인증 정보를 넣지 않는다.
 
+### 로그인 없이 데모 열기
+
+WorkGate의 **piWanKanobi → 공개 데모**에서 **링크 복사**를 누르면 현재 터널의 `/piwankanobi/` 주소를 공유할 수 있다. 터널 주소가 바뀌면 새 링크를 복사한다. 이미지 파일 선택, 끌어놓기, 붙여넣기와 후속 질문을 지원한다. 업로드 한도는 PNG, JPEG, WebP 한 장에 8 MiB다. 데모 방문자에게는 WorkGate 토큰을 전달하지 않는다.
+
+브라우저의 응답 시간은 전송 시작부터 답변 수신까지 걸린 시간이다. 서버 처리 시간은 이미지 전처리와 추론에 걸린 시간이다. 화면 상단의 보드 CPU 온도는 두 CPU 센서 중 높은 값이다. 준비 상태에서는 약 5초, 처리 중에는 약 2초 간격으로 갱신한다. 각 답변에는 완료 시점에 읽은 온도를 함께 남긴다. 센서를 읽을 수 없으면 대시로 표시한다.
+
+공개 경로는 화면, 정적 파일, 예제 이미지, 상태 조회, 단일 `vlm.chat`만 허용한다. nginx는 공개 요청에서 쿠키와 인증 헤더를 전달하지 않는다. 공개 추론 요청 한도는 보드 전체에서 분당 12회다. 순간적으로 3회 초과를 허용하며 동시에 처리 중인 공개 HTTP 요청은 추론 경로에서 2개로 제한한다. 모델은 한 번에 한 요청을 실행한다. 전체 RPC 기능과 관리 화면은 기존 로그인 경로에서 사용한다.
+
+nginx의 HTTP 블록에서 `deploy/nginx-piwankanobi-limits.conf`를 사이트보다 먼저 읽어야 한다. 이 보드는 `/etc/nginx/conf.d/piwankanobi-public.conf`에 해당 파일을 배치한다. 사이트 블록은 기존 `deploy/nginx-piwankanobi.conf`를 포함한다. 배포 후 익명 창에서 공개 페이지와 이미지 질의응답을 확인하고, 기존 `/gate/piwankanobi/`는 로그인 없이 HTTP 401이 나오는지 검사한다.
+
 ## Raspberry Pi 5에서의 설치와 사용 기록
 
 Raspberry Pi 5 + **Hailo-10H**에서 Qwen Vision Language Model을 직접 실행하는 챗봇입니다. 웹 채팅에서 이미지를 넣고 질문하거나, 다른 앱에서 JSON-RPC API로 같은 모델을 사용할 수 있습니다. CLI와 Python API도 제공합니다.

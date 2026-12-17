@@ -24,6 +24,10 @@
     <main class="chat-layout">
       <div class="model-bar">
         <span class="model-name" id="model-name">Qwen3-VL-2B</span>
+        <div class="board-stats" aria-label="실시간 보드 상태">
+          <span title="보드 CPU 센서 두 곳 중 현재 더 높은 값">보드 CPU <b id="board-temp">—</b></span>
+          <span title="전송부터 답변을 받을 때까지 걸린 시간"><span id="latency-label">응답 시간</span> <b id="chat-latency">—</b></span>
+        </div>
         <span class="status" id="status" data-state="loading"><span class="status-dot" aria-hidden="true"></span><span id="status-text" role="status">모델을 확인하는 중</span></span>
       </div>
 
@@ -69,7 +73,7 @@
           </div>
           <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp" hidden>
         </form>
-        <p class="footnote"><span>Pi에서 직접 실행되는 이미지 채팅</span><span class="footnote-separator">·</span><span>답변이 정확하지 않을 수 있어요</span></p>
+        <p class="footnote"><span>OneKiwi에서 실행되는 이미지 채팅</span><span class="footnote-separator">·</span><span>답변이 정확하지 않을 수 있어요</span></p>
       </div>
     </main>
     <div class="drop-overlay" id="drop-overlay" hidden><div><span aria-hidden="true">＋</span><strong>이미지를 여기에 놓아주세요</strong><p>PNG, JPG, WebP · 최대 8 MB</p></div></div>

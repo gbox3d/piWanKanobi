@@ -23,6 +23,23 @@ function showNotice(message = "") {
   byId("notice").hidden = !message;
 }
 
+if (location.pathname === "/piwankanobi/") {
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "button subtle";
+  copy.textContent = "링크 복사";
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(location.origin + "/piwankanobi/");
+      showNotice("공개 데모 주소를 복사했어요.");
+    } catch {
+      showNotice("주소 표시줄에서 공개 데모 주소를 복사해 주세요.");
+    }
+  });
+  document.querySelector(".api-link").replaceWith(copy);
+  document.querySelector(".footnote span").textContent = "공개 데모 · 민감한 사진은 올리지 마세요";
+}
+
 function updateControls() {
   byId("send-button").disabled = pending || imageLoading || serverState !== "ready" || !promptInput.value.trim();
   for (const id of ["attach-button", "remove-image", "reset-button", "sample-button"]) {
@@ -44,10 +61,20 @@ function setStatus(state, message) {
   updateControls();
 }
 
+function boardTemp(celsius) {
+  return Number.isFinite(celsius) ? celsius.toFixed(1) + "°C" : "—";
+}
+
+function showLatency(value, running = false) {
+  byId("latency-label").textContent = running ? "응답 대기" : "응답 시간";
+  byId("chat-latency").textContent = Number.isFinite(value) ? value.toFixed(running ? 1 : 2) + "초" : "—";
+}
+
 async function checkHealth() {
   try {
     const response = await fetch("./api/health", { cache: "no-store", signal: AbortSignal.timeout(10000) });
     const health = await response.json();
+    byId("board-temp").textContent = boardTemp(health.board_cpu_c);
     const state = health.state || health.status;
     if (health.model) byId("model-name").textContent = health.model;
     if (state === "ready" || state === "ok") {
@@ -60,13 +87,15 @@ async function checkHealth() {
       setStatus("error", "모델 연결을 확인하고 있어요");
     }
   } catch {
+    byId("board-temp").textContent = "—";
     setStatus("error", "서버에 다시 연결하는 중");
   }
-  window.setTimeout(checkHealth, serverState === "ready" ? 10000 : 2000);
+  window.setTimeout(checkHealth, serverState === "ready" ? 5000 : 2000);
 }
 
 function clearConversation() {
   messages = [];
+  showLatency(null);
   messagesElement.replaceChildren();
   byId("welcome").hidden = false;
   showError();
@@ -183,7 +212,14 @@ function appendMessage(role, content, options = {}) {
   if (typeof options.seconds === "number") {
     const meta = document.createElement("div");
     meta.className = "message-meta";
-    meta.textContent = `${options.seconds.toFixed(1)}초`;
+    const fields = ["응답 " + options.seconds.toFixed(2) + "초"];
+    if (Number.isFinite(options.compute)) fields.push("서버 처리 " + options.compute.toFixed(2) + "초");
+    fields.push("보드 CPU " + boardTemp(options.temp));
+    for (const field of fields) {
+      const span = document.createElement("span");
+      span.textContent = field;
+      meta.append(span);
+    }
     body.append(meta);
   }
   row.append(body);
@@ -207,6 +243,16 @@ async function sendMessage(event) {
   const userRow = appendMessage("user", content, { image: messages.length ? null : attachedImage?.data });
   const typingRow = appendMessage("assistant", "", { typing: true });
   scrollToLatest();
+  const started = performance.now();
+  const elapsed = () => (performance.now() - started) / 1000;
+  const pendingLabel = typingRow.querySelector(".typing-label");
+  const tick = () => {
+    const seconds = elapsed();
+    showLatency(seconds, true);
+    pendingLabel.textContent = "응답 대기 중 · " + seconds.toFixed(1) + "초";
+  };
+  tick();
+  const timer = window.setInterval(tick, 200);
   const conversation = [...messages, { role: "user", content }];
   const params = { messages: conversation, max_tokens: 128 };
   if (attachedImage) params.image = attachedImage.data;
@@ -217,6 +263,8 @@ async function sendMessage(event) {
       body: JSON.stringify({ jsonrpc: "2.0", id: ++requestId, method: "vlm.chat", params }),
       signal: AbortSignal.timeout(180000),
     });
+    if (response.status === 429) throw new Error("지금은 요청이 많아요. 잠시 후 다시 보내 주세요.");
+    if (response.status === 413) throw new Error("이미지 크기를 줄여 다시 보내 주세요.");
     const reply = await response.json();
     if (reply.error) throw new Error(reply.error.message || "답변을 만들지 못했어요. 다시 시도해 주세요.");
     if (!response.ok || typeof reply.result?.message?.content !== "string") {
@@ -224,17 +272,24 @@ async function sendMessage(event) {
     }
     typingRow.remove();
     messages = [...conversation, { role: "assistant", content: reply.result.message.content }];
-    appendMessage("assistant", reply.result.message.content, { seconds: reply.result.elapsed_seconds });
+    const seconds = elapsed();
+    showLatency(seconds);
+    byId("board-temp").textContent = boardTemp(reply.result.board_cpu_c);
+    appendMessage("assistant", reply.result.message.content, {
+      seconds, compute: reply.result.elapsed_seconds, temp: reply.result.board_cpu_c,
+    });
     promptInput.value = "";
     resizePrompt();
     if (reply.result.model) byId("model-name").textContent = reply.result.model;
     setStatus("ready", "대화할 준비가 됐어요");
   } catch (error) {
     typingRow.remove();
+    showLatency(null);
     userRow.remove();
     byId("welcome").hidden = messages.length > 0;
     showError(error.name === "TimeoutError" ? "답변이 오래 걸리고 있어요. 잠시 후 다시 보내 주세요." : error.message);
   } finally {
+    window.clearInterval(timer);
     pending = false;
     updateControls();
     promptInput.focus();

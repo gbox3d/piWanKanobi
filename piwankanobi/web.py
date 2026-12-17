@@ -248,6 +248,24 @@ class InferenceEngine:
                 raise _ContextResetError from error
 
 
+def board_cpu_c(root=Path("/sys/class/thermal")) -> float | None:
+    """Return the hotter CPU reading in Celsius, or no reading on other boards."""
+    readings = []
+    try:
+        for zone in root.glob("thermal_zone*"):
+            try:
+                if not (zone / "type").read_text().strip().startswith("cpu-thermal"):
+                    continue
+                value = int((zone / "temp").read_text().strip())
+                if -40000 <= value <= 150000:
+                    readings.append(value / 1000)
+            except (OSError, ValueError):
+                continue
+    except OSError:
+        return None
+    return max(readings, default=None)
+
+
 def create_app(engine=None):
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BYTES
@@ -262,7 +280,7 @@ def create_app(engine=None):
     @app.after_request
     def response_headers(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
-        if request.path.startswith("/api/") or request.path == "/rpc":
+        if request.path.startswith("/api/") or request.path in ("/rpc", "/public/rpc"):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -292,7 +310,7 @@ def create_app(engine=None):
     def health():
         status = engine.status()
         ok = status["state"] in ("ready", "busy")
-        return jsonify({"ok": ok, "version": __version__, **status}), 200 if ok else 503
+        return jsonify({"ok": ok, "version": __version__, "board_cpu_c": board_cpu_c(), **status}), 200 if ok else 503
 
     @app.get("/api/version")
     def version():
@@ -320,6 +338,7 @@ def create_app(engine=None):
                 result = information()
             elif envelope["method"] == "vlm.chat":
                 result = engine.chat(validate_chat(params))
+                result = {**result, "board_cpu_c": board_cpu_c()}
             else:
                 raise RPCError(-32601, "Method not found")
             response = {"jsonrpc": "2.0", "id": request_id, "result": result}
@@ -330,6 +349,7 @@ def create_app(engine=None):
             response = RPCError(-32603, "Internal error").response(request_id)
         return None if notification else response
 
+    @app.post("/public/rpc")
     @app.post("/rpc")
     def rpc():
         if not request.is_json:
@@ -346,6 +366,11 @@ def create_app(engine=None):
                                   parse_float=finite_float)
         except (ValueError, UnicodeDecodeError, RecursionError):
             return jsonify(RPCError(-32700, "Parse error").response(None))
+        if request.path == "/public/rpc":
+            if (not isinstance(envelope, dict) or envelope.get("method") != "vlm.chat"
+                    or envelope.get("id") is None):
+                error = RPCError(-32600, "Send one vlm.chat request with an id")
+                return jsonify(error.response(None)), 400
         if isinstance(envelope, list):
             if not envelope or len(envelope) > MAX_BATCH:
                 return jsonify(RPCError(-32600, f"Batch must contain 1–{MAX_BATCH} requests").response(None))
