@@ -392,8 +392,8 @@ _HELP = """<!doctype html><html lang="ko"><meta charset="utf-8">
 <style>body{max-width:850px;margin:40px auto;padding:0 20px;font:16px/1.65 system-ui}
 pre{background:#f3f5f6;padding:18px;overflow:auto}code{font-size:14px}</style>
 <a href="../">← 이미지 채팅</a><h1>PiWanKanobi JSON-RPC 2.0</h1>
-<p>동일 서비스의 <code>POST /rpc</code>에 JSON을 보냅니다. WorkGate 경로로 접근할 때는
-서비스 경로 뒤에 <code>rpc</code>를 붙이세요. OneKiwi 보드의 <code>/gate/piwankanobi/</code> 경로는 WorkGate 로그인이 필요합니다. 아래 예제는 보드 내부에서 실행합니다.</p>
+<p>이미지 채팅과 이 안내 페이지는 로그인 없이 열립니다. 채팅 주소 끝에 <code>rpc</code>를 붙여 <code>POST</code> 방식으로 호출합니다.
+공개 요청은 <code>id</code>가 있는 <code>vlm.chat</code> 한 건씩 보냅니다. 이미지 채팅 상단의 <strong>링크 복사</strong> 버튼으로 현재 주소를 가져오세요.</p>
 <h2>vlm.chat</h2><pre>{
   "jsonrpc": "2.0", "id": 1, "method": "vlm.chat",
   "params": {
@@ -412,7 +412,7 @@ pre{background:#f3f5f6;padding:18px;overflow:auto}code{font-size:14px}</style>
 }}</pre>
 <h2>Python 예제</h2><pre>import base64, json, urllib.request
 
-base_url = "http://127.0.0.1:3010/"  # 데모의 주소, 마지막 / 포함
+base_url = input("복사한 이미지 채팅 주소를 입력하세요 ").strip().rstrip("/") + "/"
 with open("image.png", "rb") as image:
     image_uri = "data:image/png;base64," + base64.b64encode(image.read()).decode()
 payload = {"jsonrpc": "2.0", "id": 1, "method": "vlm.chat", "params": {
@@ -423,11 +423,8 @@ request = urllib.request.Request(base_url + "rpc", json.dumps(payload).encode(),
 with urllib.request.urlopen(request, timeout=180) as response:
     print(json.load(response))
 </pre>
-<h2>상태 조회</h2><pre>curl -X POST "$BASE_URL/rpc" -H 'Content-Type: application/json' \\
-  --data '{"jsonrpc":"2.0","id":1,"method":"system.info"}'</pre>
-<p>HTTP 상태: <code>GET /api/health</code>, 버전: <code>GET /api/version</code>.
-오류 -32001은 로딩/다른 요청 처리 중/사용 불가, -32002는 추론 실패,
--32003은 시간 초과입니다. 준비된 상태에서 다시 요청하세요.</p>
-<p>동시에 한 요청을 처리합니다. batch는 최대 8개를 순서대로 처리합니다.
-id를 생략한 notification에는 HTTP 204를 반환합니다.</p>
+<h2>상태와 오류</h2>
+<p>이미지 채팅 주소를 기준으로 <a href="health">상태 조회</a>와 <a href="version">버전 확인</a>이 가능합니다.
+응답의 <code>elapsed_seconds</code>는 서버 처리 시간(초), <code>board_cpu_c</code>는 두 CPU 센서 중 높은 온도(°C)입니다.</p>
+<p>요청이 많아 HTTP 429가 나오면 잠시 후 다시 시도하세요. 오류 -32001은 모델 준비 또는 다른 요청 처리 중, -32002는 추론 실패, -32003은 시간 초과를 뜻합니다.</p>
 <p><a href="https://www.jsonrpc.org/specification">JSON-RPC 2.0 공식 명세</a></p></html>"""

@@ -23,14 +23,14 @@ function showNotice(message = "") {
   byId("notice").hidden = !message;
 }
 
-if (location.pathname === "/piwankanobi/") {
+if (["/gate/piwankanobi/", "/piwankanobi/"].includes(location.pathname)) {
   const copy = document.createElement("button");
   copy.type = "button";
   copy.className = "button subtle";
   copy.textContent = "링크 복사";
   copy.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(location.origin + "/piwankanobi/");
+      await navigator.clipboard.writeText(location.origin + "/gate/piwankanobi/");
       showNotice("공개 데모 주소를 복사했어요.");
     } catch {
       showNotice("주소 표시줄에서 공개 데모 주소를 복사해 주세요.");

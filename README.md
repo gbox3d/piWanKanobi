@@ -2,7 +2,7 @@
 
 ## OneKiwi RZ/V2H · dev_onekiwi
 
-이 브랜치는 Ubuntu 24.04의 Hailo-10H 한 장과 HailoRT 5.4.0을 사용한다. 아래 Raspberry Pi 설치 기록의 주소와 서비스 설정은 원래 장비 기준이다. OneKiwi에서는 WorkGate에 로그인하고 **piWanKanobi → 이미지 채팅**을 선택한다. 웹과 RPC의 경로는 `/gate/piwankanobi/`와 `/gate/piwankanobi/rpc`다. nginx가 WorkGate 인증을 확인하며 앱은 보드의 루프백에서만 수신한다.
+이 브랜치는 Ubuntu 24.04의 Hailo-10H 한 장과 HailoRT 5.4.0을 사용한다. 아래 Raspberry Pi 설치 기록의 주소와 서비스 설정은 원래 장비 기준이다. OneKiwi에서는 WorkGate에 로그인하고 **piWanKanobi → 이미지 채팅**을 선택한다. 웹과 RPC의 경로는 `/gate/piwankanobi/`와 `/gate/piwankanobi/rpc`다. WorkGate 목록은 토큰으로 열고, 카드의 이미지 채팅과 RPC API 사용법은 로그인 없이 열 수 있다. 앱은 보드의 루프백에서만 수신한다.
 
 보드의 Python 3.12 전용 SDK 휠과 시스템 OpenCV 4.6을 사용한다. OpenCV가 NumPy 1.x용이므로 새 환경에서도 버전 범위를 유지한다. 기존 펌웨어와 드라이버는 그대로 둔다.
 
@@ -19,13 +19,13 @@ uv pip install --python .venv/bin/python /root/hailo/hailort-5.4.0-cp312-cp312-l
 
 ### 로그인 없이 데모 열기
 
-WorkGate의 **piWanKanobi → 공개 데모**에서 **링크 복사**를 누르면 현재 터널의 `/piwankanobi/` 주소를 공유할 수 있다. 터널 주소가 바뀌면 새 링크를 복사한다. 이미지 파일 선택, 끌어놓기, 붙여넣기와 후속 질문을 지원한다. 업로드 한도는 PNG, JPEG, WebP 한 장에 8 MiB다. 데모 방문자에게는 WorkGate 토큰을 전달하지 않는다.
+WorkGate의 **piWanKanobi → 이미지 채팅**에서 **링크 복사**를 누르면 현재 터널의 `/gate/piwankanobi/` 주소를 공유할 수 있다. 이전 주소인 `/piwankanobi/`는 같은 화면으로 이동한다. 터널 주소가 바뀌면 새 링크를 복사한다. 이미지 파일 선택, 끌어놓기, 붙여넣기와 후속 질문을 지원한다. 업로드 한도는 PNG, JPEG, WebP 한 장에 8 MiB다. 데모 방문자에게는 WorkGate 토큰을 전달하지 않는다.
 
 브라우저의 응답 시간은 전송 시작부터 답변 수신까지 걸린 시간이다. 서버 처리 시간은 이미지 전처리와 추론에 걸린 시간이다. 화면 상단의 보드 CPU 온도는 두 CPU 센서 중 높은 값이다. 준비 상태에서는 약 5초, 처리 중에는 약 2초 간격으로 갱신한다. 각 답변에는 완료 시점에 읽은 온도를 함께 남긴다. 센서를 읽을 수 없으면 대시로 표시한다.
 
-공개 경로는 화면, 정적 파일, 예제 이미지, 상태 조회, 단일 `vlm.chat`만 허용한다. nginx는 공개 요청에서 쿠키와 인증 헤더를 전달하지 않는다. 공개 추론 요청 한도는 보드 전체에서 분당 12회다. 순간적으로 3회 초과를 허용하며 동시에 처리 중인 공개 HTTP 요청은 추론 경로에서 2개로 제한한다. 모델은 한 번에 한 요청을 실행한다. 전체 RPC 기능과 관리 화면은 기존 로그인 경로에서 사용한다.
+공개 경로는 화면, 정적 파일, 예제 이미지, 상태와 버전 조회, API 사용법, 단일 `vlm.chat`을 지원한다. nginx는 공개 요청에서 쿠키와 인증 헤더를 전달하지 않는다. 공개 추론 요청 한도는 보드 전체에서 분당 12회다. 순간적으로 3회 초과를 허용하며 동시에 처리 중인 공개 HTTP 요청은 추론 경로에서 2개로 제한한다. 모델은 한 번에 한 요청을 실행한다. 전체 RPC 기능과 관리 화면은 기존 로그인 경로에서 사용한다.
 
-nginx의 HTTP 블록에서 `deploy/nginx-piwankanobi-limits.conf`를 사이트보다 먼저 읽어야 한다. 이 보드는 `/etc/nginx/conf.d/piwankanobi-public.conf`에 해당 파일을 배치한다. 사이트 블록은 기존 `deploy/nginx-piwankanobi.conf`를 포함한다. 배포 후 익명 창에서 공개 페이지와 이미지 질의응답을 확인하고, 기존 `/gate/piwankanobi/`는 로그인 없이 HTTP 401이 나오는지 검사한다.
+nginx의 HTTP 블록에서 `deploy/nginx-piwankanobi-limits.conf`를 사이트보다 먼저 읽어야 한다. 이 보드는 `/etc/nginx/conf.d/piwankanobi-public.conf`에 해당 파일을 배치한다. 사이트 블록은 기존 `deploy/nginx-piwankanobi.conf`를 포함한다. 배포 후 익명 창에서 공개 페이지와 이미지 질의응답을 확인하고, 관리 API `/gate/api/services`는 로그인 없이 HTTP 401이 나오는지 검사한다.
 
 ## Raspberry Pi 5에서의 설치와 사용 기록
 
