@@ -28,10 +28,10 @@ const recommendations = Array.from(document.querySelectorAll("#welcome button"))
 byId("copy-button").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(new URL("./", location.href).href);
-    showNotice("링크를 복사했어요.");
-    window.setTimeout(() => { if (byId("notice").textContent === "링크를 복사했어요.") showNotice(); }, 2200);
+    showNotice("Link copied.");
+    window.setTimeout(() => { if (byId("notice").textContent === "Link copied.") showNotice(); }, 2200);
   } catch {
-    showNotice("주소 표시줄에서 링크를 복사해 주세요.");
+    showNotice("Copy the link from the address bar.");
   }
 });
 
@@ -59,7 +59,7 @@ function resizePrompt() {
 function setStatus(state) {
   serverState = state;
   const status = byId("status");
-  const label = { ready: "연결됨", loading: "준비 중", busy: "사용 중", error: "재연결 중" }[state];
+  const label = { ready: "Connected", loading: "Loading", busy: "Busy", error: "Reconnecting" }[state];
   status.dataset.state = state;
   status.title = label;
   byId("status-text").textContent = state === "ready" || pending ? "" : label;
@@ -72,8 +72,8 @@ function boardTemp(celsius) {
 
 function showLatency(value, running = false) {
   byId("latency").hidden = !Number.isFinite(value);
-  byId("latency-label").textContent = running ? "대기" : "응답";
-  byId("chat-latency").textContent = Number.isFinite(value) ? value.toFixed(running ? 1 : 2) + "초" : "—";
+  byId("latency-label").textContent = running ? "Waiting" : "Response";
+  byId("chat-latency").textContent = Number.isFinite(value) ? value.toFixed(running ? 1 : 2) + "s" : "—";
 }
 
 async function checkHealth() {
@@ -110,7 +110,7 @@ function clearConversation() {
 function setImage(image) {
   if (messages.length) {
     clearConversation();
-    showNotice("새 이미지로 대화를 시작했어요.");
+    showNotice("Started a new chat with this image.");
   }
   attachedImage = image;
   if (image) {
@@ -128,21 +128,21 @@ function readFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("이미지를 읽지 못했어요. 다시 선택해 주세요."));
+    reader.onerror = () => reject(new Error("Couldn’t read the image. Select it again."));
     reader.readAsDataURL(file);
   });
 }
 
 async function prepareImage(file) {
   if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-    throw new Error("PNG, JPG, WebP 이미지를 선택해 주세요.");
+    throw new Error("Choose a PNG, JPEG or WebP image.");
   }
-  if (file.size > maxImageBytes) throw new Error("이미지는 최대 8 MB까지 넣을 수 있어요.");
+  if (file.size > maxImageBytes) throw new Error("Choose an image up to 8 MiB.");
   let data = await readFile(file);
   const decoded = new Image();
   await new Promise((resolve, reject) => {
     decoded.onload = resolve;
-    decoded.onerror = () => reject(new Error("이미지 파일을 열 수 없어요. 다른 이미지를 선택해 주세요."));
+    decoded.onerror = () => reject(new Error("Couldn’t open this image. Choose another one."));
     decoded.src = data;
   });
   const longestSide = Math.max(decoded.naturalWidth, decoded.naturalHeight);
@@ -156,7 +156,7 @@ async function prepareImage(file) {
     context.drawImage(decoded, 0, 0, canvas.width, canvas.height);
     data = canvas.toDataURL("image/jpeg", .88);
   }
-  return { name: file.name || "붙여넣은 이미지", data };
+  return { name: file.name || "Pasted image", data };
 }
 
 async function attachFile(file) {
@@ -179,13 +179,13 @@ async function attachFile(file) {
 function appendMessage(role, content, options = {}) {
   const row = document.createElement("article");
   row.className = `message ${role}`;
-  row.setAttribute("aria-label", role === "user" ? "질문" : "답변");
+  row.setAttribute("aria-label", role === "user" ? "Question" : "Answer");
   const body = document.createElement("div");
   body.className = "message-body";
   if (options.image) {
     const image = document.createElement("img");
     image.src = options.image;
-    image.alt = "질문에 첨부한 이미지";
+    image.alt = "Image attached to your question";
     image.className = "message-image";
     body.append(image);
   }
@@ -211,9 +211,9 @@ function appendMessage(role, content, options = {}) {
   if (typeof options.seconds === "number") {
     const meta = document.createElement("div");
     meta.className = "message-meta";
-    const fields = ["응답 " + options.seconds.toFixed(2) + "초"];
-    if (Number.isFinite(options.compute)) fields.push("서버 처리 " + options.compute.toFixed(2) + "초");
-    fields.push("보드 CPU " + boardTemp(options.temp));
+    const fields = ["Response " + options.seconds.toFixed(2) + "s"];
+    if (Number.isFinite(options.compute)) fields.push("Server " + options.compute.toFixed(2) + "s");
+    fields.push("CPU " + boardTemp(options.temp));
     for (const field of fields) {
       const span = document.createElement("span");
       span.textContent = field;
@@ -247,7 +247,7 @@ async function sendMessage(event) {
   const tick = () => {
     const seconds = elapsed();
     showLatency(seconds, true);
-    pendingLabel.textContent = "응답 대기 중 · " + seconds.toFixed(1) + "초";
+    pendingLabel.textContent = "Thinking · " + seconds.toFixed(1) + "s";
   };
   tick();
   const timer = window.setInterval(tick, 200);
@@ -263,12 +263,12 @@ async function sendMessage(event) {
       body: JSON.stringify({ jsonrpc: "2.0", id: ++requestId, method: "vlm.chat", params }),
       signal: AbortSignal.timeout(180000),
     });
-    if (response.status === 429) throw new Error("지금은 요청이 많아요. 잠시 후 다시 보내 주세요.");
-    if (response.status === 413) throw new Error("이미지 크기를 줄여 다시 보내 주세요.");
+    if (response.status === 429) throw new Error("Too many requests. Try again in a moment.");
+    if (response.status === 413) throw new Error("Try sending a smaller image.");
     const reply = await response.json();
-    if (reply.error) throw new Error(reply.error.message || "답변을 만들지 못했어요. 다시 시도해 주세요.");
+    if (reply.error) throw new Error(reply.error.message || "Couldn’t generate an answer. Try again.");
     if (!response.ok || typeof reply.result?.message?.content !== "string") {
-      throw new Error("서버 응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      throw new Error("Couldn’t read the response. Try again in a moment.");
     }
     typingRow.remove();
     messages = [...conversation, { role: "assistant", content: reply.result.message.content }];
@@ -285,7 +285,7 @@ async function sendMessage(event) {
     typingRow.remove();
     showLatency(null);
     userRow.remove();
-    showError(error.name === "TimeoutError" ? "답변이 오래 걸리고 있어요. 잠시 후 다시 보내 주세요." : error.message);
+    showError(error.name === "TimeoutError" ? "The request timed out. Try again in a moment." : error.message);
   } finally {
     window.clearInterval(timer);
     pending = false;
@@ -324,7 +324,7 @@ async function askRecommended(button) {
     updateControls();
     showError();
     showNotice();
-    const slow = window.setTimeout(() => showNotice("이미지 불러오는 중…"), 400);
+    const slow = window.setTimeout(() => showNotice("Loading image…"), 400);
     try {
       const response = await fetch("./samples/" + file, { signal: AbortSignal.timeout(18000) });
       if (!response.ok) throw new Error();
@@ -332,7 +332,7 @@ async function askRecommended(button) {
       const image = await prepareImage(new File([blob], button.querySelector("img").alt, { type: "image/png" }));
       setImage({ ...image, question });
     } catch {
-      showError("예제 이미지를 불러오지 못했어요. 다시 눌러 주세요.");
+      showError("Couldn’t load the example image. Try again.");
       return;
     } finally {
       window.clearTimeout(slow);

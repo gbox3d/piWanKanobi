@@ -33,6 +33,11 @@ MAX_IMAGE_PIXELS = 16_000_000
 MAX_MESSAGES = 16
 MAX_TEXT_CHARS = 6000
 MAX_BATCH = 8
+WEB_SYSTEM_PROMPT = (
+    "You answer questions in English. Always reply in English, even when the question "
+    "is in another language. Switch languages only if the user explicitly asks you to "
+    "do so. Keep answers concise. For images, describe only what you can see."
+)
 _IMAGE_URI = re.compile(r"data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)\Z")
 _FORMATS = {"png": "PNG", "jpeg": "JPEG", "webp": "WEBP"}
 
@@ -120,7 +125,7 @@ class _ContextResetError(Exception):
 def _open_default_session(*, model):
     # Import and native device initialization both happen on the inference thread.
     from .vlm import open_vlm
-    with open_vlm(model=model) as session:
+    with open_vlm(model=model, system_prompt=WEB_SYSTEM_PROMPT) as session:
         yield session
 
 
@@ -216,7 +221,15 @@ class InferenceEngine:
                 {"type": "text", "text": session.system_prompt},
             ]}]
             for index, message in enumerate(chat.messages):
-                content = [{"type": "text", "text": message["content"]}]
+                text = message["content"]
+                # On this model a system prompt alone can still echo the question's
+                # language. Cue only the current turn, leaving English examples and
+                # the original conversation intact.
+                if index == len(chat.messages) - 1 and any(
+                    c.isalpha() and not c.isascii() for c in text
+                ):
+                    text += "\n\nAnswer (in the language requested above, or English by default):"
+                content = [{"type": "text", "text": text}]
                 if index == 0 and chat.image is not None:
                     content.insert(0, {"type": "image"})
                 prompt.append({"role": message["role"], "content": content})
@@ -390,45 +403,56 @@ def create_app(engine=None):
     return app
 
 
-_HELP = """<!doctype html><html lang="ko"><meta charset="utf-8">
+_HELP = """<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PiWanKanobi RPC API</title>
+<title>Image chat API</title>
 <style>body{max-width:850px;margin:40px auto;padding:0 20px;font:16px/1.65 system-ui}
 pre{background:#f3f5f6;padding:18px;overflow:auto}code{font-size:14px}</style>
-<a href="../">← 이미지 채팅</a><h1>PiWanKanobi JSON-RPC 2.0</h1>
-<p>이미지 채팅과 이 안내 페이지는 로그인 없이 열립니다. 채팅 주소 끝에 <code>rpc</code>를 붙여 <code>POST</code> 방식으로 호출합니다.
-공개 요청은 <code>id</code>가 있는 <code>vlm.chat</code> 한 건씩 보냅니다. 이미지 채팅 상단의 <strong>링크 복사</strong> 버튼으로 현재 주소를 가져오세요.</p>
-<h2>vlm.chat</h2><pre>{
+<a href="../">← Image chat</a><h1>Image chat API</h1>
+<p>Use <strong>Copy link</strong> below the chat box to get the current public URL.
+Append <code>rpc</code> and send one JSON-RPC 2.0 request per HTTP POST with
+<code>Content-Type: application/json</code>. No sign-in is required.
+The public endpoint accepts only <code>vlm.chat</code> with a non-null <code>id</code>.</p>
+<h2>Send a question</h2>
+<pre>{
   "jsonrpc": "2.0", "id": 1, "method": "vlm.chat",
   "params": {
-    "messages": [{"role": "user", "content": "이 이미지에 무엇이 있나요?"}],
+    "messages": [{"role": "user", "content": "What do you see?"}],
     "image": "data:image/png;base64,...",
     "max_tokens": 128, "temperature": 0.2
   }
 }</pre>
-<p><code>image</code>는 생략할 수 있습니다. PNG/JPEG/WebP, 최대 8 MiB·16메가픽셀입니다.
-후속 질문은 같은 이미지와 전체 대화 기록(user/assistant)을 다시 보냅니다.
-이미지는 첫 user 메시지에 연결됩니다. 서버는 요청 사이에 대화를 보관하지 않습니다.
-대화는 16개 메시지·총 6,000자, 출력은 1~256토큰입니다. 실제 모델 문맥 한도가 더 작을 수 있습니다.</p>
+<p>Replace the dots with the Base64 data for your image, or omit <code>image</code> for text chat.
+Use a PNG, JPEG or WebP file up to 8 MiB and 16 megapixels. Replies are in English by default.
+You can ask for another language in your message.</p>
+<p>The server does not retain chat history between requests. For follow-ups, resend the same
+image and all previous user and assistant messages. The image belongs to the first user message.
+Each request supports up to 16 messages and 6,000 characters in total. Set <code>max_tokens</code>
+between 1 and 256. The model’s context window may limit the answer further.</p>
+<h2>Example response</h2>
 <pre>{"jsonrpc":"2.0","id":1,"result":{
-  "message":{"role":"assistant","content":"빨간 사과입니다."},
-  "model":"qwen3-vl-2b","elapsed_seconds":2.3
+  "message":{"role":"assistant","content":"A cup of coffee on a wooden table."},
+  "model":"qwen3-vl-2b","elapsed_seconds":2.3,"board_cpu_c":74.0
 }}</pre>
-<h2>Python 예제</h2><pre>import base64, json, urllib.request
+<h2>Try it with Python</h2>
+<p>Save a PNG file as <code>image.png</code> in the current directory and run this script.</p>
+<pre>import base64, json, urllib.request
 
-base_url = input("복사한 이미지 채팅 주소를 입력하세요 ").strip().rstrip("/") + "/"
+base_url = input("Paste the image chat URL: ").strip().rstrip("/") + "/"
 with open("image.png", "rb") as image:
     image_uri = "data:image/png;base64," + base64.b64encode(image.read()).decode()
 payload = {"jsonrpc": "2.0", "id": 1, "method": "vlm.chat", "params": {
-    "messages": [{"role": "user", "content": "사진을 설명해 주세요."}],
+    "messages": [{"role": "user", "content": "Describe this photo."}],
     "image": image_uri}}
 request = urllib.request.Request(base_url + "rpc", json.dumps(payload).encode(),
                                  {"Content-Type": "application/json"})
 with urllib.request.urlopen(request, timeout=180) as response:
     print(json.load(response))
 </pre>
-<h2>상태와 오류</h2>
-<p>이미지 채팅 주소를 기준으로 <a href="health">상태 조회</a>와 <a href="version">버전 확인</a>이 가능합니다.
-응답의 <code>elapsed_seconds</code>는 서버 처리 시간(초), <code>board_cpu_c</code>는 두 CPU 센서 중 높은 온도(°C)입니다.</p>
-<p>요청이 많아 HTTP 429가 나오면 잠시 후 다시 시도하세요. 오류 -32001은 모델 준비 또는 다른 요청 처리 중, -32002는 추론 실패, -32003은 시간 초과를 뜻합니다.</p>
-<p><a href="https://www.jsonrpc.org/specification">JSON-RPC 2.0 공식 명세</a></p></html>"""
+<h2>Status and errors</h2>
+<p>Check <a href="health">service health</a> and <a href="version">version</a>.
+<code>elapsed_seconds</code> measures server processing time in seconds.
+<code>board_cpu_c</code> is the higher of the two CPU sensor readings in °C.</p>
+<p>For HTTP 429, wait before retrying. Error -32001 means the model is loading or busy,
+-32002 indicates an inference failure, and -32003 means the request timed out.</p>
+<p><a href="https://www.jsonrpc.org/specification">JSON-RPC 2.0 specification</a></p></html>"""

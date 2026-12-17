@@ -11,9 +11,9 @@
     "group": "service",
     "title": "piWanKanobi",
     "eyebrow": "Vision Chat",
-    "description": "이미지 채팅과 API 안내 링크는 로그인 없이 공유할 수 있습니다.",
-    "open": {"label": "이미지 채팅", "href": "/gate/piwankanobi/"},
-    "links": [{"label": "RPC API 사용법", "href": "/gate/piwankanobi/api/help"}],
+    "description": "Share the chat or API guide without requiring sign-in.",
+    "open": {"label": "Image chat", "href": "/gate/piwankanobi/"},
+    "links": [{"label": "API guide", "href": "/gate/piwankanobi/api/help"}],
     "qr": true
   }
 }

@@ -243,6 +243,24 @@ class HTTPContractTests(unittest.TestCase):
                 result.close()
         self.assertEqual(self.client.get("/samples/signs.png").status_code, 404)
 
+    def test_public_chat_and_help_default_to_english(self):
+        for path in ("/", "/api/help", "/static/app.js"):
+            with self.subTest(path=path), self.client.get(path) as response:
+                self.assertEqual(response.status_code, 200)
+                text = response.get_data(as_text=True)
+                if path != "/static/app.js":
+                    self.assertIn('<html lang="en">', text)
+                self.assertNotRegex(text, r"[가-힣]")
+
+    def test_web_session_requests_english_by_default(self):
+        from piwankanobi.web import _open_default_session
+
+        with patch("piwankanobi.vlm.open_vlm") as factory:
+            with _open_default_session(model="test"):
+                prompt = factory.call_args.kwargs["system_prompt"]
+                self.assertIn("English", prompt)
+                self.assertIn("only if the user explicitly asks", prompt)
+
     def test_only_fixed_public_assets_are_exposed(self):
         for path in ("/static/web.py", "/static/../web.py", "/samples/../../pyproject.toml",
                      "/models/5.4.0/Qwen3-VL-2B-Instruct.hef", "/.env"):
@@ -307,6 +325,24 @@ class InferenceIsolationTests(unittest.TestCase):
             session.closed.wait(0.005)
         self.assertEqual(engine.status()["state"], "ready")
         return engine, session
+
+    def test_language_cue_only_for_current_non_ascii_question(self):
+        engine, session = self.make_engine()
+        question = "프랑스의 수도는 어디인가요?"
+        chat = validate_chat(chat_params(question))
+        engine.chat(chat)
+        prompt = session.calls[-1][0]
+        self.assertIn("English by default", prompt[-1]["content"][-1]["text"])
+        self.assertEqual(chat.messages[0]["content"], question)
+        followup = "What color is the astronaut’s suit?"
+        engine.chat(validate_chat({"messages": [
+            {"role": "user", "content": question},
+            {"role": "assistant", "content": "Paris."},
+            {"role": "user", "content": followup},
+        ]}))
+        prompts = session.calls[-1][0]
+        self.assertEqual(prompts[1]["content"][-1]["text"], question)
+        self.assertEqual(prompts[-1]["content"][-1]["text"], followup)
 
     def test_two_clients_and_full_history_never_share_context(self):
         engine, session = self.make_engine()
