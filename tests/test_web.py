@@ -221,6 +221,28 @@ class HTTPContractTests(unittest.TestCase):
         self.assertEqual(response.json["error"]["code"], -32603)
         self.assertNotIn("secret backend details", response.text + "".join(logs.output))
 
+    def test_chat_examples_have_images_and_no_brand_banner(self):
+        from re import findall
+        index = self.client.get("/")
+        html = index.get_data(as_text=True)
+        index.close()
+        names = findall(r'data-file="([^"]+)"', html)
+        self.assertEqual(set(names), {"chelsea.png", "horse.png", "coffee.png",
+                                      "astronaut.png", "shapes.png"})
+        self.assertEqual(len(names), 5)
+        self.assertNotIn("π", html)
+        self.assertNotIn("<h1", html)
+        self.assertNotIn("apple.png", html)
+        for name in names:
+            with self.subTest(name=name):
+                self.assertIn('src="./samples/' + name + '"', html)
+                result = self.client.get("/samples/" + name)
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual(result.mimetype, "image/png")
+                self.assertTrue(result.data.startswith(b"\x89PNG"))
+                result.close()
+        self.assertEqual(self.client.get("/samples/signs.png").status_code, 404)
+
     def test_only_fixed_public_assets_are_exposed(self):
         for path in ("/static/web.py", "/static/../web.py", "/samples/../../pyproject.toml",
                      "/models/5.4.0/Qwen3-VL-2B-Instruct.hef", "/.env"):

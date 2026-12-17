@@ -294,9 +294,13 @@ def create_app(engine=None):
             return "Not found", 404
         return send_from_directory(static, filename)
 
-    @app.get("/samples/apple.png")
-    def sample_image():
-        return send_from_directory(project / "samples", "apple.png")
+    @app.get("/samples/<filename>")
+    def sample_image(filename):
+        # Keep the original demo image available to existing clients.
+        if filename not in {"chelsea.png", "astronaut.png", "horse.png", "coffee.png",
+                            "shapes.png", "apple.png"}:
+            return "Not found", 404
+        return send_from_directory(project / "samples", filename)
 
     def information():
         return {"name": "piwankanobi", "version": __version__,

@@ -21,11 +21,25 @@ uv pip install --python .venv/bin/python /root/hailo/hailort-5.4.0-cp312-cp312-l
 
 WorkGate의 **piWanKanobi → 이미지 채팅**에서 **링크 복사**를 누르면 현재 터널의 `/gate/piwankanobi/` 주소를 공유할 수 있다. 이전 주소인 `/piwankanobi/`는 같은 화면으로 이동한다. 터널 주소가 바뀌면 새 링크를 복사한다. 이미지 파일 선택, 끌어놓기, 붙여넣기와 후속 질문을 지원한다. 업로드 한도는 PNG, JPEG, WebP 한 장에 8 MiB다. 데모 방문자에게는 WorkGate 토큰을 전달하지 않는다.
 
-브라우저의 응답 시간은 전송 시작부터 답변 수신까지 걸린 시간이다. 서버 처리 시간은 이미지 전처리와 추론에 걸린 시간이다. 화면 상단의 보드 CPU 온도는 두 CPU 센서 중 높은 값이다. 준비 상태에서는 약 5초, 처리 중에는 약 2초 간격으로 갱신한다. 각 답변에는 완료 시점에 읽은 온도를 함께 남긴다. 센서를 읽을 수 없으면 대시로 표시한다.
+브라우저의 응답 시간은 전송 시작부터 답변 수신까지 걸린 시간이다. 서버 처리 시간은 이미지 전처리와 추론에 걸린 시간이다. 입력창 아래의 CPU 온도는 두 CPU 센서 중 높은 값이다. 준비 상태에서는 약 5초, 처리 중에는 약 2초 간격으로 갱신한다. 각 답변에는 완료 시점에 읽은 온도를 함께 남긴다. 센서를 읽을 수 없으면 대시로 표시한다.
 
 공개 경로는 화면, 정적 파일, 예제 이미지, 상태와 버전 조회, API 사용법, 단일 `vlm.chat`을 지원한다. nginx는 공개 요청에서 쿠키와 인증 헤더를 전달하지 않는다. 공개 추론 요청 한도는 보드 전체에서 분당 12회다. 순간적으로 3회 초과를 허용하며 동시에 처리 중인 공개 HTTP 요청은 추론 경로에서 2개로 제한한다. 모델은 한 번에 한 요청을 실행한다. 전체 RPC 기능과 관리 화면은 기존 로그인 경로에서 사용한다.
 
 nginx의 HTTP 블록에서 `deploy/nginx-piwankanobi-limits.conf`를 사이트보다 먼저 읽어야 한다. 이 보드는 `/etc/nginx/conf.d/piwankanobi-public.conf`에 해당 파일을 배치한다. 사이트 블록은 기존 `deploy/nginx-piwankanobi.conf`를 포함한다. 배포 후 익명 창에서 공개 페이지와 이미지 질의응답을 확인하고, 관리 API `/gate/api/services`는 로그인 없이 HTTP 401이 나오는지 검사한다.
+
+### 채팅 예제
+
+첫 화면에는 사진과 질문 5개가 보인다. 항목을 누르면 그 사진과 표시된 문구를 함께 전송한다. 처음부터 답을 저장해 두지 않고, 매번 보드에서 추론한다. 예제의 첫 질문은 검증에 쓴 생성 설정인 48토큰과 temperature 0.1을 사용한다. 사진을 직접 첨부하면 해당 사진으로 질문할 수 있는 일반 추천 문구 6개가 대신 보인다. 대화가 시작되면 추천 목록을 접는다. 링크 아이콘은 공유 주소를 복사하며, 오른쪽 새 대화 아이콘으로 처음으로 돌아간다.
+
+| 예제 | 공개 화면에서 확인한 답변의 요지 | 이미지 출처 |
+| --- | --- | --- |
+| 고양이의 눈은 몇 개 보이나요? | 2개 | [Chelsea](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.chelsea) · Stefan van der Walt, CC0 |
+| 이 사람이 입은 옷은 무슨 색인가요? | 주황색 | [Astronaut](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut) · NASA, public domain |
+| 어떤 동물의 실루엣인가요? | 말 | [Horse](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.horse) · Andreas Preuss, CC0 |
+| 테이블은 어떤 재질인가요? | 나무 | [Coffee](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.coffee) · Rachel Michetti, CC0 |
+| 위쪽에 원이 몇 개 있나요? | 3개 | 저장소의 `samples/shapes.png` |
+
+외부 사진은 [scikit-image v0.25.2](https://github.com/scikit-image/scikit-image/tree/v0.25.2/skimage/data)에서 받은 원본 PNG다. 예제 결과는 이 보드에서 동일한 문구를 시험한 기록이다. 사진이나 문구가 달라지면 오답이 나올 수 있다. 기존 사과 예제는 이전 링크와 CLI 호환을 위해 파일만 유지한다.
 
 ## Raspberry Pi 5에서의 설치와 사용 기록
 

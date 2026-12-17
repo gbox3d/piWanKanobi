@@ -2,81 +2,56 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f8f7">
-  <title>PiWanKanobi · 이미지와 대화하기</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>이미지 채팅</title>
   <link rel="stylesheet" href="./static/app.css">
   <script src="./static/app.js" defer></script>
 </head>
 <body>
-  <div class="app-shell" id="app-shell">
-    <header class="topbar">
-      <a class="brand" href="./" aria-label="PiWanKanobi 처음으로">
-        <span class="brand-mark" aria-hidden="true">π</span>
-        <span>PiWanKanobi<span class="brand-caption">작은 파이의 시선</span></span>
-      </a>
-      <div class="header-actions">
-        <a class="api-link" href="./api/help" target="_blank" rel="noopener">API 안내 <span aria-hidden="true">↗</span></a>
-        <button class="button subtle" id="reset-button" type="button"><span aria-hidden="true">＋</span> 새 대화</button>
+  <main class="empty" id="chat">
+    <section id="welcome" aria-label="추천 질문">
+      <div id="examples">
+          <button type="button" class="example" data-file="chelsea.png" disabled><img src="./samples/chelsea.png" alt="고양이 얼굴" width="50" height="50"><span>고양이의 눈은 몇 개 보이나요?</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></button>
+          <button type="button" class="example" data-file="astronaut.png" disabled><img src="./samples/astronaut.png" alt="인물 사진" width="50" height="50"><span>이 사람이 입은 옷은 무슨 색인가요?</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></button>
+          <button type="button" class="example" data-file="horse.png" disabled><img src="./samples/horse.png" alt="동물 실루엣" width="50" height="50"><span>어떤 동물의 실루엣인가요?</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></button>
+          <button type="button" class="example" data-file="coffee.png" disabled><img src="./samples/coffee.png" alt="커피잔 사진" width="50" height="50"><span>테이블은 어떤 재질인가요?</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></button>
+          <button type="button" class="example" data-file="shapes.png" disabled><img src="./samples/shapes.png" alt="여러 도형" width="50" height="50"><span>위쪽에 원이 몇 개 있나요?</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></button>
       </div>
-    </header>
-
-    <main class="chat-layout">
-      <div class="model-bar">
-        <span class="model-name" id="model-name">Qwen3-VL-2B</span>
-        <div class="board-stats" aria-label="실시간 보드 상태">
-          <span title="보드 CPU 센서 두 곳 중 현재 더 높은 값">보드 CPU <b id="board-temp">—</b></span>
-          <span title="전송부터 답변을 받을 때까지 걸린 시간"><span id="latency-label">응답 시간</span> <b id="chat-latency">—</b></span>
-        </div>
-        <span class="status" id="status" data-state="loading"><span class="status-dot" aria-hidden="true"></span><span id="status-text" role="status">모델을 확인하는 중</span></span>
+      <div id="suggestions" hidden>
+        <button type="button">무엇이 보이나요?</button>
+        <button type="button">주요 색상을 알려줘.</button>
+        <button type="button">배경을 설명해 줘.</button>
+        <button type="button">글자를 읽어 줘.</button>
+        <button type="button">눈에 띄는 물건은 몇 개인가요?</button>
+        <button type="button">한 문장으로 요약해 줘.</button>
       </div>
-
-      <section class="conversation" id="conversation" aria-label="이미지 채팅">
-        <div class="welcome" id="welcome">
-          <div class="welcome-mark" aria-hidden="true"><span>π</span><i></i></div>
-          <p class="eyebrow">A LITTLE PI. A NEW PERSPECTIVE.</p>
-          <h1>이미지를 보고,<br>이야기를 나눠보세요.</h1>
-          <p class="welcome-description">사진 한 장에서 시작하는 대화.<br>궁금한 장면, 색깔, 글자를 물어보세요.</p>
-          <button class="sample-card" id="sample-button" type="button">
-            <span class="sample-image"><img src="./samples/apple.png" alt="사과 예제" width="64" height="64"></span>
-            <span><strong>사과 이미지로 시작하기</strong><span>사진 없이도 바로 체험해 보세요</span></span>
-            <span class="sample-arrow" aria-hidden="true">↗</span>
-          </button>
-          <div class="suggestions" aria-label="추천 질문">
-            <button type="button" data-prompt="이 이미지에 무엇이 보이나요?">무엇이 보이나요?</button>
-            <button type="button" data-prompt="이미지의 색과 특징을 설명해 주세요.">색과 특징 알려주기</button>
-          </div>
+    </section>
+    <section id="messages" role="log" aria-label="대화" aria-live="polite"></section>
+    <div class="composer">
+      <p id="notice" role="status" hidden></p>
+      <p id="error-message" role="alert" hidden></p>
+      <form id="chat-form">
+        <div id="attachment" hidden>
+          <img id="attachment-image" alt="첨부 이미지">
+          <span id="attachment-name"></span>
+          <button type="button" id="remove-image" aria-label="이미지 제거" title="이미지 제거"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
         </div>
-        <div class="messages" id="messages" role="log" aria-label="대화 내용" aria-live="polite" aria-relevant="additions"></div>
-      </section>
-
-      <div class="composer-area">
-        <p class="notice" id="notice" role="status" hidden></p>
-        <p class="error-message" id="error-message" role="alert" hidden></p>
-        <form class="composer" id="chat-form">
-          <div class="attachment" id="attachment" hidden>
-            <img id="attachment-image" alt="첨부할 이미지">
-            <span><strong id="attachment-name"></strong><span>이 대화에서 함께 볼 이미지</span></span>
-            <button id="remove-image" class="icon-button" type="button" aria-label="첨부 이미지 삭제">×</button>
-          </div>
-          <label class="sr-only" for="prompt">이미지에 대해 물어보세요</label>
-          <textarea id="prompt" name="prompt" rows="1" maxlength="6000" placeholder="이미지를 넣고, 궁금한 것을 물어보세요" required></textarea>
-          <div class="composer-tools">
-            <button class="attach-button" id="attach-button" type="button" title="이미지 선택 또는 여기에 끌어놓기">
-              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.3" cy="8.3" r="1.5"/><path d="m4 17 5-5 4 4 3-3 5 5"/></svg>
-              이미지 추가
-            </button>
-            <span class="composer-hint">끌어놓기 · 붙여넣기</span>
-            <button class="send-button" id="send-button" type="submit" aria-label="메시지 보내기" disabled>
-              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
-            </button>
-          </div>
+        <div class="input-row">
+          <button type="button" id="attach-button" aria-label="이미지 첨부" title="이미지 첨부"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5-9 10"/></svg></button>
           <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp" hidden>
-        </form>
-        <p class="footnote"><span>OneKiwi에서 실행되는 이미지 채팅</span><span class="footnote-separator">·</span><span>답변이 정확하지 않을 수 있어요</span></p>
+          <textarea id="prompt" rows="1" maxlength="6000" aria-label="메시지" placeholder="메시지 입력" required></textarea>
+          <button type="submit" id="send-button" aria-label="보내기" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
+        </div>
+      </form>
+      <div class="tools">
+        <div id="status" data-state="loading" title="서버 상태"><span id="status-text" role="status"></span></div>
+        <span title="두 CPU 센서 중 높은 온도">CPU <span id="board-temp">—</span></span>
+        <span id="latency" hidden><span id="latency-label">응답</span> <span id="chat-latency"></span></span>
+        <button type="button" id="copy-button" aria-label="링크 복사" title="링크 복사"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6m-4-2 2-2a4.3 4.3 0 0 1 6 6l-2 2m-4 4-2 2a4.3 4.3 0 0 1-6-6l2-2"/></svg></button>
+        <button type="button" id="reset-button" aria-label="새 대화" title="새 대화"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-6"/><path d="m10 11 8-8 3 3-8 8-4 1z"/></svg></button>
       </div>
-    </main>
-    <div class="drop-overlay" id="drop-overlay" hidden><div><span aria-hidden="true">＋</span><strong>이미지를 여기에 놓아주세요</strong><p>PNG, JPG, WebP · 최대 8 MB</p></div></div>
-  </div>
+    </div>
+  </main>
+  <div id="drop-overlay" hidden>이미지 놓기</div>
 </body>
 </html>

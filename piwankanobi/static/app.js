@@ -23,30 +23,32 @@ function showNotice(message = "") {
   byId("notice").hidden = !message;
 }
 
-if (["/gate/piwankanobi/", "/piwankanobi/"].includes(location.pathname)) {
-  const copy = document.createElement("button");
-  copy.type = "button";
-  copy.className = "button subtle";
-  copy.textContent = "링크 복사";
-  copy.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(location.origin + "/gate/piwankanobi/");
-      showNotice("공개 데모 주소를 복사했어요.");
-    } catch {
-      showNotice("주소 표시줄에서 공개 데모 주소를 복사해 주세요.");
-    }
-  });
-  document.querySelector(".api-link").replaceWith(copy);
-  document.querySelector(".footnote span").textContent = "공개 데모 · 민감한 사진은 올리지 마세요";
-}
+const recommendations = Array.from(document.querySelectorAll("#welcome button"));
+
+byId("copy-button").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(new URL("./", location.href).href);
+    showNotice("링크를 복사했어요.");
+    window.setTimeout(() => { if (byId("notice").textContent === "링크를 복사했어요.") showNotice(); }, 2200);
+  } catch {
+    showNotice("주소 표시줄에서 링크를 복사해 주세요.");
+  }
+});
 
 function updateControls() {
-  byId("send-button").disabled = pending || imageLoading || serverState !== "ready" || !promptInput.value.trim();
-  for (const id of ["attach-button", "remove-image", "reset-button", "sample-button"]) {
-    byId(id).disabled = pending || imageLoading;
-  }
-  promptInput.readOnly = pending;
-  byId("chat-form").setAttribute("aria-busy", String(pending || imageLoading));
+  const locked = pending || imageLoading;
+  const ready = !locked && serverState === "ready";
+  const empty = !pending && messages.length === 0;
+  byId("chat").classList.toggle("empty", empty);
+  byId("welcome").hidden = !empty;
+  byId("examples").hidden = !!attachedImage;
+  byId("suggestions").hidden = !attachedImage;
+  byId("attachment").hidden = !empty || !attachedImage;
+  byId("send-button").disabled = !ready || !promptInput.value.trim();
+  for (const button of recommendations) button.disabled = !ready;
+  for (const id of ["attach-button", "remove-image", "reset-button"]) byId(id).disabled = locked;
+  promptInput.readOnly = locked;
+  byId("chat-form").setAttribute("aria-busy", String(locked));
 }
 
 function resizePrompt() {
@@ -54,10 +56,13 @@ function resizePrompt() {
   promptInput.style.height = `${Math.min(promptInput.scrollHeight, 160)}px`;
 }
 
-function setStatus(state, message) {
+function setStatus(state) {
   serverState = state;
-  byId("status").dataset.state = state;
-  byId("status-text").textContent = message;
+  const status = byId("status");
+  const label = { ready: "연결됨", loading: "준비 중", busy: "사용 중", error: "재연결 중" }[state];
+  status.dataset.state = state;
+  status.title = label;
+  byId("status-text").textContent = state === "ready" || pending ? "" : label;
   updateControls();
 }
 
@@ -66,7 +71,8 @@ function boardTemp(celsius) {
 }
 
 function showLatency(value, running = false) {
-  byId("latency-label").textContent = running ? "응답 대기" : "응답 시간";
+  byId("latency").hidden = !Number.isFinite(value);
+  byId("latency-label").textContent = running ? "대기" : "응답";
   byId("chat-latency").textContent = Number.isFinite(value) ? value.toFixed(running ? 1 : 2) + "초" : "—";
 }
 
@@ -76,19 +82,18 @@ async function checkHealth() {
     const health = await response.json();
     byId("board-temp").textContent = boardTemp(health.board_cpu_c);
     const state = health.state || health.status;
-    if (health.model) byId("model-name").textContent = health.model;
     if (state === "ready" || state === "ok") {
-      setStatus("ready", "대화할 준비가 됐어요");
+      setStatus("ready");
     } else if (state === "busy") {
-      setStatus("busy", pending ? "이미지를 살펴보는 중" : "다른 답변을 준비하는 중");
+      setStatus("busy");
     } else if (state === "loading" || state === "starting") {
-      setStatus("loading", "모델을 준비하는 중이에요");
+      setStatus("loading");
     } else {
-      setStatus("error", "모델 연결을 확인하고 있어요");
+      setStatus("error");
     }
   } catch {
     byId("board-temp").textContent = "—";
-    setStatus("error", "서버에 다시 연결하는 중");
+    setStatus("error");
   }
   window.setTimeout(checkHealth, serverState === "ready" ? 5000 : 2000);
 }
@@ -97,7 +102,7 @@ function clearConversation() {
   messages = [];
   showLatency(null);
   messagesElement.replaceChildren();
-  byId("welcome").hidden = false;
+  updateControls();
   showError();
   showNotice();
 }
@@ -105,10 +110,9 @@ function clearConversation() {
 function setImage(image) {
   if (messages.length) {
     clearConversation();
-    showNotice("이미지가 바뀌어 새 대화를 시작했어요.");
+    showNotice("새 이미지로 대화를 시작했어요.");
   }
   attachedImage = image;
-  byId("attachment").hidden = !image;
   if (image) {
     byId("attachment-image").src = image.data;
     byId("attachment-name").textContent = image.name;
@@ -175,21 +179,9 @@ async function attachFile(file) {
 function appendMessage(role, content, options = {}) {
   const row = document.createElement("article");
   row.className = `message ${role}`;
-  if (role === "assistant") {
-    const avatar = document.createElement("span");
-    avatar.className = "message-avatar";
-    avatar.textContent = "π";
-    avatar.setAttribute("aria-hidden", "true");
-    row.append(avatar);
-  }
+  row.setAttribute("aria-label", role === "user" ? "질문" : "답변");
   const body = document.createElement("div");
   body.className = "message-body";
-  if (role === "assistant") {
-    const label = document.createElement("p");
-    label.className = "message-label";
-    label.textContent = "PiWanKanobi";
-    body.append(label);
-  }
   if (options.image) {
     const image = document.createElement("img");
     image.src = options.image;
@@ -199,14 +191,21 @@ function appendMessage(role, content, options = {}) {
   }
   const text = document.createElement("p");
   text.className = "message-text";
-  text.textContent = content;
+  // Render bold responses as text nodes, never as HTML from the model.
+  if (role === "assistant") {
+    for (const [i, part] of content.split(/\*\*([^*\n]+)\*\*/g).entries()) {
+      const node = i % 2 ? document.createElement("strong") : document.createTextNode("");
+      node.textContent = part;
+      text.append(node);
+    }
+  } else {
+    text.textContent = content;
+  }
   body.append(text);
   if (options.typing) {
     text.className = "typing";
-    for (let i = 0; i < 3; i++) text.append(document.createElement("i"));
     const label = document.createElement("span");
     label.className = "typing-label";
-    label.textContent = "생각하고 있어요";
     text.append(label);
   }
   if (typeof options.seconds === "number") {
@@ -239,7 +238,6 @@ async function sendMessage(event) {
   updateControls();
   showError();
   showNotice();
-  byId("welcome").hidden = true;
   const userRow = appendMessage("user", content, { image: messages.length ? null : attachedImage?.data });
   const typingRow = appendMessage("assistant", "", { typing: true });
   scrollToLatest();
@@ -254,7 +252,9 @@ async function sendMessage(event) {
   tick();
   const timer = window.setInterval(tick, 200);
   const conversation = [...messages, { role: "user", content }];
-  const params = { messages: conversation, max_tokens: 128 };
+  const example = !messages.length && attachedImage?.question === content;
+  const params = { messages: conversation, max_tokens: example ? 48 : 128 };
+  if (example) params.temperature = 0.1;
   if (attachedImage) params.image = attachedImage.data;
   try {
     const response = await fetch("./rpc", {
@@ -280,19 +280,17 @@ async function sendMessage(event) {
     });
     promptInput.value = "";
     resizePrompt();
-    if (reply.result.model) byId("model-name").textContent = reply.result.model;
-    setStatus("ready", "대화할 준비가 됐어요");
+    setStatus("ready");
   } catch (error) {
     typingRow.remove();
     showLatency(null);
     userRow.remove();
-    byId("welcome").hidden = messages.length > 0;
     showError(error.name === "TimeoutError" ? "답변이 오래 걸리고 있어요. 잠시 후 다시 보내 주세요." : error.message);
   } finally {
     window.clearInterval(timer);
     pending = false;
     updateControls();
-    promptInput.focus();
+    if (window.matchMedia("(pointer: fine)").matches) promptInput.focus();
     scrollToLatest();
   }
 }
@@ -316,35 +314,44 @@ byId("reset-button").addEventListener("click", () => {
   updateControls();
   promptInput.focus();
 });
-byId("sample-button").addEventListener("click", async () => {
-  if (pending || imageLoading) return;
-  imageLoading = true;
-  updateControls();
-  showError();
-  try {
-    const response = await fetch("./samples/apple.png");
-    if (!response.ok) throw new Error("예제 이미지를 불러오지 못했어요.");
-    const file = new File([await response.blob()], "사과 예제.png", { type: "image/png" });
-    setImage(await prepareImage(file));
-    promptInput.value = "이 그림에는 어떤 과일이 있나요? 색깔도 알려주세요.";
-    resizePrompt();
-    promptInput.focus();
-  } catch (error) {
-    showError(error.message);
-  } finally {
-    imageLoading = false;
+async function askRecommended(button) {
+  if (pending || imageLoading || serverState !== "ready") return;
+  const file = button.dataset.file;
+  const question = button.textContent.trim();
+  if (file) {
+    if (attachedImage) return;
+    imageLoading = true;
     updateControls();
+    showError();
+    showNotice();
+    const slow = window.setTimeout(() => showNotice("이미지 불러오는 중…"), 400);
+    try {
+      const response = await fetch("./samples/" + file, { signal: AbortSignal.timeout(18000) });
+      if (!response.ok) throw new Error();
+      const blob = await response.blob();
+      const image = await prepareImage(new File([blob], button.querySelector("img").alt, { type: "image/png" }));
+      setImage({ ...image, question });
+    } catch {
+      showError("예제 이미지를 불러오지 못했어요. 다시 눌러 주세요.");
+      return;
+    } finally {
+      window.clearTimeout(slow);
+      showNotice();
+      imageLoading = false;
+      updateControls();
+    }
   }
-});
-for (const button of document.querySelectorAll("[data-prompt]")) {
-  button.addEventListener("click", () => {
-    if (pending) return;
-    promptInput.value = button.dataset.prompt;
-    resizePrompt();
-    updateControls();
-    promptInput.focus();
-  });
+  if (!attachedImage) return;
+  promptInput.value = question;
+  resizePrompt();
+  updateControls();
+  byId("chat-form").requestSubmit();
 }
+
+for (const button of recommendations) {
+  button.addEventListener("click", () => askRecommended(button));
+}
+
 document.addEventListener("paste", (event) => {
   const image = Array.from(event.clipboardData?.files || []).find((file) => file.type.startsWith("image/"));
   if (image) { event.preventDefault(); attachFile(image); }
